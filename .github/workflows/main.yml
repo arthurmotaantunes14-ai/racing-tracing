@@ -1,0 +1,53 @@
+name: Compilar Racing Tracing
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install "kivy[base]==2.3.1" pyinstaller certifi
+      - run: pyinstaller racing.spec
+      - uses: actions/upload-artifact@v4
+        with: { name: RacingTracing-Windows, path: dist/RacingTracing.exe }
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config zlib1g-dev libncurses5-dev libtinfo5 cmake libffi-dev libssl-dev autopoint gettext
+          pip install buildozer cython==0.29.36 setuptools
+      - run: yes | buildozer -v android debug
+      - uses: actions/upload-artifact@v4
+        with: { name: RacingTracing-Android, path: bin/*.apk }
+  pagina:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: RacingTracing-Windows, path: win }
+      - uses: actions/download-artifact@v4
+        with: { name: RacingTracing-Android, path: apk }
+      - run: |
+          mkdir site
+          cp win/RacingTracing.exe site/
+          cp apk/*.apk site/RacingTracing.apk
+          cp index.html site/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        
